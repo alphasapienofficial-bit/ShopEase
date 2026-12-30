@@ -2,17 +2,18 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/figtree/index.css';
 import './style.css';
 import { App } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { load, save, blank } from './store.js';
 import * as C from './core.js';
 
 const $ = (s, el = document) => el.querySelector(s);
-const view = $('#view'), nav = $('#nav'), sheet = $('#sheet');
+const view = $('#view'), nav = $('#nav'), sheet = $('#sheet'), frame = $('#recipes'), fab = $('#fab');
 
 let state = blank();
-let tab = 'today';
-let picked = null; // a past day being viewed on Today; null means today
+let tab = 'home';
+let picked = null; // a past day being viewed; null means today
+let editing = false;
 let shownDay = null;
 
 const today = () => C.keyOf(new Date());
@@ -27,9 +28,10 @@ const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const icon = {
   menu: svg('<path d="M4 7h16M8 12h12M12 17h8"/>'),
-  today: svg('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-5a3 3 0 0 0-6 0v5H5a1 1 0 0 1-1-1z"/>'),
-  progress: svg('<path d="M5 19v-7M12 19V5M19 19v-9"/>'),
-  habits: svg('<path d="M10 6h10M10 12h10M10 18h10M4 6h.01M4 12h.01M4 18h.01"/>'),
+  home: svg('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-5a3 3 0 0 0-6 0v5H5a1 1 0 0 1-1-1z"/>'),
+  recipes: svg('<path d="M12 7c-2-1.6-4.5-2-8-2v13c3.5 0 6 .4 8 2 2-1.6 4.5-2 8-2V5c-3.5 0-6 .4-8 2zM12 7v13"/>'),
+  grip: svg('<path d="M5 9h14M5 15h14"/>'),
+  remove: svg('<path d="M7 7l10 10M17 7L7 17"/>'),
   check: svg('<path d="M6 12.5l4 4 8-9"/>'),
   prev: svg('<path d="M14.5 6l-6 6 6 6"/>'),
   next: svg('<path d="M9.5 6l6 6-6 6"/>'),
@@ -46,43 +48,7 @@ const header = (title) => `<header><h1>${title}</h1>
   <button class="round" data-act="menu" aria-label="Settings">${icon.menu}</button></header>`;
 const bar = (total, filled) => `<div class="bar" aria-hidden="true">${
   Array.from({ length: total }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('')}</div>`;
-const empty = (title, text) => `<section class="card empty"><h2>${title}</h2><p>${text}</p>
-  <button class="primary" data-act="add">Add a habit</button></section>`;
-
-/* ---------- Screens ---------- */
-
-const summary = (key) => {
-  const s = C.dayStat(state, key);
-  return `<p class="lead">${s.full ? 'All done' : `${s.done} of ${s.due} done`}</p>${bar(s.due, s.done)}`;
-};
-const habitNote = (h) => {
-  const { current } = C.streaks(h, state.log, today());
-  return `${schedule(h.days)}${current > 1 ? `, ${current} in a row` : ''}`;
-};
-
-function todayView() {
-  const key = day(), now = today();
-  const first = state.habits.reduce((a, h) => (h.start < a ? h.start : a), now);
-  const due = state.habits.filter((h) => C.isDue(h, key));
-  const head = header(key === now ? 'Today' : fmt(key, { weekday: 'long' }));
-  if (!state.habits.length) {
-    return head + empty('Start with one habit', 'Pick something small enough to do on a bad day. You can add more later.');
-  }
-  return `${head}
-    <div class="daynav">
-      <button class="round small" data-act="step" data-n="-1" aria-label="Previous day" ${key <= first ? 'disabled' : ''}>${icon.prev}</button>
-      <span>${fmt(key, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-      <button class="round small" data-act="step" data-n="1" aria-label="Next day" ${key >= now ? 'disabled' : ''}>${icon.next}</button>
-      ${key !== now ? '<button class="text" data-act="now">Back to today</button>' : ''}
-    </div>
-    ${due.length ? `<div id="summary">${summary(key)}</div>
-    <ul class="card list">${due.map((h) => `<li>
-      <button class="row" data-act="toggle" data-id="${h.id}" aria-pressed="${C.isDone(state.log, h.id, key)}">
-        <span class="what"><b>${esc(h.name)}</b><small>${habitNote(h)}</small></span>
-        <span class="tick">${icon.check}</span>
-      </button></li>`).join('')}</ul>`
-    : '<section class="card empty"><h2>Nothing scheduled</h2><p>None of your habits fall on this day.</p></section>'}`;
-}
+const empty = (title, text) => `<section class="card empty"><h2>${title}</h2><p>${text}</p></section>`;
 
 const ring = ({ due, done, full }) => {
   const part = due ? done / due : 0;
@@ -91,62 +57,105 @@ const ring = ({ due, done, full }) => {
     ${part ? `<circle class="arc" cx="16" cy="16" r="13" pathLength="100" stroke-dasharray="${part * 100} 100"/>` : ''}
     ${full ? '<path d="M10.5 16.5l4 4 7-8"/>' : ''}</svg>`;
 };
+const short = (k) => `${C.dateOf(k).getDate()} ${fmt(k, { month: 'short' }).slice(0, 3)}`;
 
-function progressView() {
-  const now = today(), week = C.weekOf(now);
+/* ---------- Home ---------- */
+
+function weekSection() {
+  const now = today(), key = day(), week = C.weekOf(key), current = week.includes(now);
+  const first = state.habits.reduce((a, h) => (h.start < a ? h.start : a), now);
   const full = week.filter((k) => k <= now && C.dayStat(state, k).full).length;
-  const t = C.totals(state, now);
-  const best = state.habits.map((h) => ({ h, ...C.streaks(h, state.log, now) }))
-    .filter((x) => x.best).sort((a, b) => b.best - a.best);
-  return `${header('Progress')}
-    <h2 class="label">This week</h2>
+  return `<div class="split"><h2 class="label">${current ? 'This week' : `${short(week[0])} to ${short(week[6])}`}</h2>
+      <span><button class="step" data-act="open" data-day="${C.addDays(week[0], -1)}" aria-label="Previous week" ${week[0] <= first ? 'disabled' : ''}>${icon.prev}</button>
+      <button class="step" data-act="open" data-day="${C.addDays(week[6], 1) > now ? now : C.addDays(week[6], 1)}" aria-label="Next week" ${current ? 'disabled' : ''}>${icon.next}</button></span></div>
     <div class="week">${week.map((k) => {
       const s = C.dayStat(state, k);
-      return `<button data-act="open" data-day="${k}" class="${k === now ? 'now' : ''}" ${k > now ? 'disabled' : ''}
+      return `<button data-act="open" data-day="${k}" class="${k === now ? 'now' : ''}" aria-pressed="${k === key}" ${k > now ? 'disabled' : ''}
         aria-label="${fmt(k, { weekday: 'long', day: 'numeric', month: 'long' })}, ${s.done} of ${s.due} done">
-        <span>${fmt(k, { weekday: 'short' })}</span><b>${C.dateOf(k).getDate()}</b><span class="mon">${DAYMON(k)}</span>${ring(s)}</button>`;
+        <span>${fmt(k, { weekday: 'short' })}</span><b>${C.dateOf(k).getDate()}</b><span class="mon">${short(k).slice(-3)}</span>${ring(s)}</button>`;
     }).join('')}</div>
     <p class="lead">${full >= state.goal ? `Weekly goal reached: ${plural(full, 'full day')}`
       : full ? `${full} of ${plural(state.goal, 'full day')} this week`
       : `Finish every habit on ${plural(state.goal, 'day')} to fill the bar`}</p>
-    ${bar(state.goal, full)}
-    <h2 class="label">All time</h2>
-    <dl class="stats">
-      <div class="card"><dd>${t.checkins}</dd><dt>Check-ins</dt></div>
-      <div class="card"><dd>${t.fullDays}</dd><dt>Full days</dt></div>
-      <div class="card"><dd>${t.best}</dd><dt>Best streak</dt></div>
-    </dl>
-    <h2 class="label">Longest streaks</h2>
-    ${best.length ? `<ol class="card list">${best.map((x, i) => `<li class="row">
-      <span class="rank" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
-      <span class="what"><b>${esc(x.h.name)}</b><small>${x.current === x.best ? 'Still going' : `Ended ${fmt(x.bestEnd, { day: 'numeric', month: 'short' })}`}</small></span>
-      <span class="pill">${plural(x.best, 'day')}</span></li>`).join('')}</ol>`
-    : '<section class="card empty"><p>Tick off a habit and its streak will show up here.</p></section>'}`;
+    ${bar(state.goal, full)}`;
 }
-const DAYMON = (k) => fmt(k, { month: 'short' }).slice(0, 3);
+const dayLabel = (key) => {
+  const s = C.dayStat(state, key);
+  return !s.due ? 'Habits' : s.full ? 'All done' : `${s.done} of ${s.due} done`;
+};
+const habitNote = (h) => {
+  const n = C.streak(h, state.log, today());
+  return `${schedule(h.days)}${n > 1 ? `, ${n} in a row` : ''}`;
+};
 
-function habitsView() {
-  if (!state.habits.length) return header('Habits') + empty('No habits yet', 'Add one, then choose the days you want to do it.');
-  return `${header('Habits')}
-    <ul class="card list">${state.habits.map((h) => `<li>
-      <button class="row" data-act="edit" data-id="${h.id}">
-        <span class="what"><b>${esc(h.name)}</b><small>${schedule(h.days)}</small></span>
-        <span class="go">${icon.next}</span></button></li>`).join('')}</ul>
-    <button class="primary wide" data-act="add">Add a habit</button>`;
+function editView() {
+  return `<header><h1>Edit habits</h1><button class="primary slim" data-act="done">Done</button></header>
+    <p class="hint">Drag to reorder. Tap a habit to change its name or days. Removing one also deletes its history.</p>
+    <ul class="card list" id="sortable">${state.habits.map((h) => `<li class="row" data-id="${h.id}">
+      <button class="grip" aria-label="Move ${esc(h.name)}, use the up and down arrow keys">${icon.grip}</button>
+      <button class="what" data-act="edit" data-id="${h.id}"><b>${esc(h.name)}</b><small>${schedule(h.days)}</small></button>
+      <button class="remove" data-act="remove" data-id="${h.id}" data-confirm="Remove?" aria-label="Remove ${esc(h.name)}">${icon.remove}</button></li>`).join('')}</ul>`;
+}
+function homeView() {
+  if (editing && state.habits.length) return editView();
+  editing = false;
+  const key = day();
+  const due = state.habits.filter((h) => C.isDue(h, key));
+  return `${header(key === today() ? 'Today' : fmt(key, { weekday: 'long' }))}
+    <section id="week">${weekSection()}</section>
+    ${!state.habits.length ? empty('Start with one habit', 'Pick something small enough to do on a bad day. Tap the plus button to add it.')
+    : `<div class="split day"><h2 class="label" id="count">${dayLabel(key)}</h2><button class="text" data-act="arrange">Edit</button></div>
+    ${due.length ? `<ul class="card list">${due.map((h) => `<li>
+      <button class="row" data-act="toggle" data-id="${h.id}" aria-pressed="${C.isDone(state.log, h.id, key)}">
+        <span class="what"><b>${esc(h.name)}</b><small>${habitNote(h)}</small></span>
+        <span class="tick">${icon.check}</span>
+      </button></li>`).join('')}</ul>` : empty('Nothing scheduled', 'None of your habits fall on this day.')}`}`;
 }
 
-const views = { today: todayView, progress: progressView, habits: habitsView };
+/* ---------- Recipes: public/recipes.html, shown as it is ---------- */
+
+const recipeDoc = () => frame.contentDocument;
+function syncRecipes() {
+  const doc = recipeDoc(), on = tab === 'recipes';
+  const dark = on && doc?.documentElement.dataset.theme === 'dark';
+  document.body.classList.toggle('dark', dark);
+  document.body.classList.toggle('covered', on && !!doc?.querySelector('dialog[open]'));
+  if (Capacitor.isNativePlatform()) {
+    SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
+  }
+}
+frame.addEventListener('load', () => {
+  const doc = recipeDoc();
+  if (!doc?.querySelector('#list')) return;
+  // Leave room for the tab bar, and hide file downloads, which do not work inside the app.
+  const css = doc.createElement('style');
+  css.textContent = `body { padding-top: 16px !important; padding-bottom: 130px !important; }
+    .toast { bottom: 96px !important; } [data-m="dl"], #bar { display: none !important; }`;
+  doc.head.append(css);
+  const watch = new MutationObserver(syncRecipes);
+  watch.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  doc.querySelectorAll('dialog').forEach((d) => watch.observe(d, { attributes: true, attributeFilter: ['open'] }));
+  syncRecipes();
+});
+
 function render() {
   shownDay = today();
-  view.innerHTML = views[tab]();
-  nav.innerHTML = [['today', 'Today'], ['progress', 'Progress'], ['habits', 'Habits']].map(([id, name]) =>
+  const recipes = tab === 'recipes';
+  document.body.classList.toggle('on-recipes', recipes);
+  view.hidden = recipes;
+  fab.hidden = recipes;
+  frame.hidden = !recipes;
+  if (recipes && !frame.getAttribute('src')) frame.src = 'recipes.html';
+  view.innerHTML = homeView();
+  nav.innerHTML = [['home', 'Home'], ['recipes', 'Recipes']].map(([id, name]) =>
     `<button data-act="tab" data-tab="${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon[id]}<span>${name}</span></button>`).join('');
+  syncRecipes();
 }
 function go(next, date = null) {
   tab = next;
+  editing = false;
   picked = date === today() ? null : date;
   render();
-  scrollTo(0, 0);
 }
 async function commit(next) {
   state = next;
@@ -171,7 +180,6 @@ function editSheet(habit) {
       `<label><input type="checkbox" name="day" value="${d}" ${days.includes(d) ? 'checked' : ''}><span>${DAY[d]}</span></label>`).join('')}</div></fieldset>
     <p class="error" role="alert"></p>
     <button class="primary wide">${habit ? 'Save changes' : 'Add habit'}</button>
-    ${habit ? '<button type="button" class="text danger" data-act="delete" data-confirm="Tap again to delete it and its history">Delete habit</button>' : ''}
     <button type="button" class="text" data-act="close">Cancel</button></form>`);
 }
 function menuSheet() {
@@ -194,9 +202,9 @@ function confirmed(btn) {
 
 const actions = {
   tab: (b) => go(b.dataset.tab),
-  open: (b) => go('today', b.dataset.day),
-  now: () => go('today'),
-  step: (b) => go('today', C.addDays(day(), Number(b.dataset.n))),
+  open: (b) => go('home', b.dataset.day),
+  arrange: () => { editing = true; render(); scrollTo(0, 0); },
+  done: () => { editing = false; render(); },
   menu: menuSheet,
   add: () => editSheet(null),
   edit: (b) => editSheet(state.habits.find((h) => h.id === b.dataset.id)),
@@ -208,22 +216,22 @@ const actions = {
     // Update in place so the tick can animate and focus stays put.
     b.setAttribute('aria-pressed', done);
     $('small', b).textContent = habitNote(state.habits.find((h) => h.id === id));
-    $('#summary').innerHTML = summary(key);
+    $('#count').textContent = dayLabel(key);
+    $('#week').innerHTML = weekSection();
     if (Capacitor.isNativePlatform()) {
       Haptics.impact({ style: done ? ImpactStyle.Medium : ImpactStyle.Light }).catch(() => {});
     }
   },
-  delete(b) {
+  remove(b) {
     if (!confirmed(b)) return;
-    commit(C.removeHabit(state, draft));
-    sheet.close();
+    commit(C.removeHabit(state, b.dataset.id));
     render();
   },
   erase(b) {
     if (!confirmed(b)) return;
     commit(blank());
     sheet.close();
-    go('today');
+    go('home');
   },
 };
 
@@ -257,14 +265,62 @@ sheet.addEventListener('change', (e) => {
 
 sheet.addEventListener('input', () => { const e = $('.error', sheet); if (e) e.textContent = ''; });
 
+/* ---------- Drag to reorder ---------- */
+
+const saveOrder = () => commit({ ...state, habits: C.reorder(state.habits, [...$('#sortable').children].map((li) => li.dataset.id)) });
+view.addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest('.grip');
+  if (!grip || e.button) return;
+  const li = grip.closest('li');
+  let from = e.pageY;
+  grip.setPointerCapture(e.pointerId);
+  li.classList.add('dragging');
+  const move = (ev) => {
+    if (ev.clientY < 90) scrollBy(0, -10);
+    else if (ev.clientY > innerHeight - 130) scrollBy(0, 10);
+    const y = ev.clientY + scrollY;
+    // Move the neighbours, not the dragged row, so it keeps the pointer.
+    for (let n; (n = li.nextElementSibling) && y - from > n.offsetHeight / 2;) { from += n.offsetHeight; li.before(n); }
+    for (let p; (p = li.previousElementSibling) && from - y > p.offsetHeight / 2;) { from -= p.offsetHeight; li.after(p); }
+    li.style.transform = `translateY(${y - from}px)`;
+  };
+  const end = () => {
+    grip.removeEventListener('pointermove', move);
+    li.classList.remove('dragging');
+    li.style.transform = '';
+    saveOrder();
+  };
+  grip.addEventListener('pointermove', move);
+  grip.addEventListener('lostpointercapture', end, { once: true });
+});
+view.addEventListener('keydown', (e) => {
+  const grip = e.target.closest('.grip');
+  if (!grip || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const li = grip.closest('li');
+  if (e.key === 'ArrowUp') li.previousElementSibling?.before(li);
+  else li.nextElementSibling?.after(li);
+  grip.focus();
+  saveOrder();
+});
+
+// Hide the tab bar while the keyboard is open.
+let tallest = innerHeight;
+addEventListener('resize', () => {
+  tallest = Math.max(tallest, innerHeight);
+  document.body.classList.toggle('typing', innerHeight < tallest * 0.75);
+});
+
 const refresh = () => { if (shownDay !== today()) { picked = null; render(); } };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 setInterval(refresh, 30000);
 
 if (Capacitor.isNativePlatform()) {
   App.addListener('backButton', () => {
+    const open = tab === 'recipes' && recipeDoc()?.querySelector('dialog[open]');
     if (sheet.open) sheet.close();
-    else if (tab !== 'today' || picked) go('today');
+    else if (open) open.close();
+    else if (tab !== 'home' || picked || editing) go('home');
     else App.minimizeApp();
   });
 }

@@ -1,6 +1,6 @@
 # Habits
 
-A small habit tracker for Android, built with Capacitor and Vite. Data stays on the phone.
+A small habit tracker and recipe book for Android, built with Capacitor and Vite. Data stays on the phone.
 
 ## Build the APK on GitHub (no Android Studio)
 
@@ -22,7 +22,8 @@ npm run open   # open in Android Studio, then press Run
 
 ## Where things are
 
-- `src/core.js`: dates, streaks and totals
+- `public/recipes.html`: the recipe book. Replace this file to update it; edits made in the app are kept
+- `src/core.js`: dates, streaks and ordering
 - `src/main.js`: screens and actions
 - `src/store.js`: saving, through Capacitor Preferences
 - `src/style.css`: colours and layout, with the palette at the top

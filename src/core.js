@@ -29,27 +29,15 @@ export const dayStat = ({ habits, log }, key) => {
   return { due: due.length, done, full: due.length > 0 && done === due.length };
 };
 
-/** Streaks count scheduled days only. Today never breaks a streak until it is over. */
-export const streaks = (habit, log, today) => {
-  let run = 0, best = 0, bestEnd = null;
-  for (let k = habit.start; k <= today; k = addDays(k, 1)) {
+/** Scheduled days done in a row. Today never breaks a streak until it is over. */
+export const streak = (habit, log, today) => {
+  let run = 0;
+  for (let k = today; k >= habit.start; k = addDays(k, -1)) {
     if (!isDue(habit, k)) continue;
-    if (isDone(log, habit.id, k)) {
-      run++;
-      if (run >= best) { best = run; bestEnd = k; }
-    } else if (k !== today) run = 0;
+    if (isDone(log, habit.id, k)) run++;
+    else if (k !== today) break;
   }
-  return { current: run, best, bestEnd };
-};
-
-export const totals = (state, today) => {
-  let checkins = 0, fullDays = 0;
-  for (const [key, ids] of Object.entries(state.log)) {
-    checkins += ids.length;
-    if (key <= today && dayStat(state, key).full) fullDays++;
-  }
-  const best = Math.max(0, ...state.habits.map((h) => streaks(h, state.log, today).best));
-  return { checkins, fullDays, best };
+  return run;
 };
 
 export const toggle = (log, id, key) => {
@@ -67,4 +55,10 @@ export const removeHabit = (state, id) => {
     if (rest.length) log[key] = rest;
   }
   return { ...state, habits: state.habits.filter((h) => h.id !== id), log };
+};
+
+/** Reorder habits to match a list of ids. Any habit missing from the list goes last. */
+export const reorder = (habits, ids) => {
+  const at = (h) => (ids.includes(h.id) ? ids.indexOf(h.id) : ids.length);
+  return [...habits].sort((a, b) => at(a) - at(b));
 };
