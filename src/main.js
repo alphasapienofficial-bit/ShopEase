@@ -1,6 +1,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/figtree/index.css';
 import './style.css';
+import { pageCss } from './pages.js';
 import { App } from '@capacitor/app';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -8,7 +9,7 @@ import { load, save, blank } from './store.js';
 import * as C from './core.js';
 
 const $ = (s, el = document) => el.querySelector(s);
-const view = $('#view'), nav = $('#nav'), sheet = $('#sheet'), frame = $('#recipes'), fab = $('#fab');
+const view = $('#view'), nav = $('#nav'), sheet = $('#sheet'), fab = $('#fab');
 
 let state = blank();
 let tab = 'home';
@@ -29,6 +30,7 @@ const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const icon = {
   menu: svg('<path d="M4 7h16M8 12h12M12 17h8"/>'),
   home: svg('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-5a3 3 0 0 0-6 0v5H5a1 1 0 0 1-1-1z"/>'),
+  workout: svg('<path d="M8 12h8M8 7v10M16 7v10M5 9v6M19 9v6M2.5 12H5M19 12h2.5"/>'),
   recipes: svg('<path d="M12 7c-2-1.6-4.5-2-8-2v13c3.5 0 6 .4 8 2 2-1.6 4.5-2 8-2V5c-3.5 0-6 .4-8 2zM12 7v13"/>'),
   grip: svg('<path d="M5 9h14M5 15h14"/>'),
   remove: svg('<path d="M7 7l10 10M17 7L7 17"/>'),
@@ -112,44 +114,60 @@ function homeView() {
       </button></li>`).join('')}</ul>` : empty('Nothing scheduled', 'None of your habits fall on this day.')}`}`;
 }
 
-/* ---------- Recipes: public/recipes.html, shown as it is ---------- */
+/* ---------- Workout and Recipes: self-contained pages in public/ ---------- */
 
-const recipeDoc = () => frame.contentDocument;
-function syncRecipes() {
-  const doc = recipeDoc(), on = tab === 'recipes';
-  const dark = on && doc?.documentElement.dataset.theme === 'dark';
+const pages = { workout: $('#workout'), recipes: $('#recipes') };
+const pageDoc = (id = tab) => pages[id]?.contentDocument;
+
+function syncPage() {
+  const doc = pageDoc();
+  const dark = doc?.documentElement.dataset.theme === 'dark';
   document.body.classList.toggle('dark', dark);
-  document.body.classList.toggle('covered', on && !!doc?.querySelector('dialog[open]'));
+  document.body.classList.toggle('covered', !!doc?.querySelector('dialog[open]'));
   if (Capacitor.isNativePlatform()) {
     SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
   }
 }
-frame.addEventListener('load', () => {
-  const doc = recipeDoc();
-  if (!doc?.querySelector('#list')) return;
-  // Leave room for the tab bar, and hide file downloads, which do not work inside the app.
-  const css = doc.createElement('style');
-  css.textContent = `body { padding-top: 16px !important; padding-bottom: 130px !important; }
-    .toast { bottom: 96px !important; } [data-m="dl"], #bar { display: none !important; }`;
-  doc.head.append(css);
-  const watch = new MutationObserver(syncRecipes);
-  watch.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  doc.querySelectorAll('dialog').forEach((d) => watch.observe(d, { attributes: true, attributeFilter: ['open'] }));
-  syncRecipes();
-});
+/** Theme and text size are shared, so a change on one page also applies to the other. */
+function shareLook(from) {
+  const a = pageDoc(from).documentElement;
+  for (const id of Object.keys(pages)) {
+    const b = pageDoc(id)?.documentElement;
+    if (id === from || !b?.dataset.theme) continue;
+    for (const k of ['theme', 'size']) if (b.dataset[k] !== a.dataset[k]) b.dataset[k] = a.dataset[k];
+  }
+}
+for (const [id, frame] of Object.entries(pages)) {
+  frame.addEventListener('load', () => {
+    const doc = pageDoc(id);
+    if (!doc?.querySelector('#list')) return;
+    const css = doc.createElement('style');
+    css.textContent = pageCss;
+    doc.head.append(css);
+    const watch = new MutationObserver(() => {
+      if (id !== tab) return;
+      shareLook(id);
+      syncPage();
+    });
+    watch.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-size'] });
+    doc.querySelectorAll('dialog').forEach((d) => watch.observe(d, { attributes: true, attributeFilter: ['open'] }));
+    frame.classList.add('ready');
+    syncPage();
+  });
+}
 
 function render() {
   shownDay = today();
-  const recipes = tab === 'recipes';
-  document.body.classList.toggle('on-recipes', recipes);
-  view.hidden = recipes;
-  fab.hidden = recipes;
-  frame.hidden = !recipes;
-  if (recipes && !frame.getAttribute('src')) frame.src = 'recipes.html';
+  const home = tab === 'home';
+  document.body.classList.toggle('on-page', !home);
+  view.hidden = !home;
+  fab.hidden = !home;
+  for (const [id, frame] of Object.entries(pages)) frame.hidden = id !== tab;
+  if (!home && !pages[tab].getAttribute('src')) pages[tab].src = `${tab}.html`;
   view.innerHTML = homeView();
-  nav.innerHTML = [['home', 'Home'], ['recipes', 'Recipes']].map(([id, name]) =>
+  nav.innerHTML = [['home', 'Home'], ['workout', 'Workout'], ['recipes', 'Recipes']].map(([id, name]) =>
     `<button data-act="tab" data-tab="${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon[id]}<span>${name}</span></button>`).join('');
-  syncRecipes();
+  syncPage();
 }
 function go(next, date = null) {
   tab = next;
@@ -317,7 +335,7 @@ setInterval(refresh, 30000);
 
 if (Capacitor.isNativePlatform()) {
   App.addListener('backButton', () => {
-    const open = tab === 'recipes' && recipeDoc()?.querySelector('dialog[open]');
+    const open = pageDoc()?.querySelector('dialog[open]');
     if (sheet.open) sheet.close();
     else if (open) open.close();
     else if (tab !== 'home' || picked || editing) go('home');
