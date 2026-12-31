@@ -1,4 +1,4 @@
-// Styles added to the Workout and Recipes pages so they match Home. The page files stay as they are.
+// Styles added to the Recipes page so it matches Home. The page file stays as it is.
 import archivo from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import figtree from '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url';
 

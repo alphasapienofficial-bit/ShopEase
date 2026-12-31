@@ -5,13 +5,14 @@ import { pageCss } from './pages.js';
 import { App } from '@capacitor/app';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { load, save, blank } from './store.js';
+import { habitStore, workoutStore } from './store.js';
+import { createWorkout } from './workout.js';
 import * as C from './core.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view'), nav = $('#nav'), sheet = $('#sheet'), fab = $('#fab');
 
-let state = blank();
+let state = habitStore.blank();
 let tab = 'home';
 let picked = null; // a past day being viewed; null means today
 let editing = false;
@@ -114,10 +115,10 @@ function homeView() {
       </button></li>`).join('')}</ul>` : empty('Nothing scheduled', 'None of your habits fall on this day.')}`}`;
 }
 
-/* ---------- Workout and Recipes: self-contained pages in public/ ---------- */
+/* ---------- Recipes: a self-contained page in public/ ---------- */
 
-const pages = { workout: $('#workout'), recipes: $('#recipes') };
-const pageDoc = (id = tab) => pages[id]?.contentDocument;
+const frame = $('#recipes');
+const pageDoc = () => (tab === 'recipes' ? frame.contentDocument : null);
 
 function syncPage() {
   const doc = pageDoc();
@@ -128,48 +129,39 @@ function syncPage() {
     SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
   }
 }
-/** Theme and text size are shared, so a change on one page also applies to the other. */
-function shareLook(from) {
-  const a = pageDoc(from).documentElement;
-  for (const id of Object.keys(pages)) {
-    const b = pageDoc(id)?.documentElement;
-    if (id === from || !b?.dataset.theme) continue;
-    for (const k of ['theme', 'size']) if (b.dataset[k] !== a.dataset[k]) b.dataset[k] = a.dataset[k];
-  }
-}
-for (const [id, frame] of Object.entries(pages)) {
-  frame.addEventListener('load', () => {
-    const doc = pageDoc(id);
-    if (!doc?.querySelector('#list')) return;
-    const css = doc.createElement('style');
-    css.textContent = pageCss;
-    doc.head.append(css);
-    const watch = new MutationObserver(() => {
-      if (id !== tab) return;
-      shareLook(id);
-      syncPage();
-    });
-    watch.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-size'] });
-    doc.querySelectorAll('dialog').forEach((d) => watch.observe(d, { attributes: true, attributeFilter: ['open'] }));
-    frame.classList.add('ready');
-    syncPage();
-  });
-}
+frame.addEventListener('load', () => {
+  const doc = frame.contentDocument;
+  if (!doc?.querySelector('#list')) return;
+  const css = doc.createElement('style');
+  css.textContent = pageCss;
+  doc.head.append(css);
+  const watch = new MutationObserver(syncPage);
+  watch.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  doc.querySelectorAll('dialog').forEach((d) => watch.observe(d, { attributes: true, attributeFilter: ['open'] }));
+  frame.classList.add('ready');
+  syncPage();
+});
 
 function render() {
   shownDay = today();
-  const home = tab === 'home';
-  document.body.classList.toggle('on-page', !home);
-  view.hidden = !home;
-  fab.hidden = !home;
-  for (const [id, frame] of Object.entries(pages)) frame.hidden = id !== tab;
-  if (!home && !pages[tab].getAttribute('src')) pages[tab].src = `${tab}.html`;
-  view.innerHTML = homeView();
+  const recipes = tab === 'recipes', working = tab === 'workout';
+  document.body.classList.toggle('on-page', recipes);
+  document.body.classList.toggle('working', working);
+  view.hidden = fab.hidden = recipes;
+  frame.hidden = !recipes;
+  nav.hidden = working;
+  $('#dock').hidden = !working;
+  fab.dataset.act = working ? 'library' : 'add';
+  fab.setAttribute('aria-label', working ? 'Add exercises' : 'Add a habit');
+  if (recipes && !frame.getAttribute('src')) frame.src = 'recipes.html';
+  view.innerHTML = working ? workout.view() : homeView();
+  if (working) workout.drawDock();
   nav.innerHTML = [['home', 'Home'], ['workout', 'Workout'], ['recipes', 'Recipes']].map(([id, name]) =>
     `<button data-act="tab" data-tab="${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon[id]}<span>${name}</span></button>`).join('');
   syncPage();
 }
 function go(next, date = null) {
+  if (tab !== next) scrollTo(0, 0);
   tab = next;
   editing = false;
   picked = date === today() ? null : date;
@@ -177,7 +169,7 @@ function go(next, date = null) {
 }
 async function commit(next) {
   state = next;
-  if (!(await save(state))) $('#say').textContent = 'Could not save that change. Check your phone storage.';
+  if (!(await habitStore.save(state))) $('#say').textContent = 'Could not save that change. Check your phone storage.';
 }
 
 /* ---------- Sheets ---------- */
@@ -206,7 +198,7 @@ function menuSheet() {
       `<label><input type="radio" name="goal" value="${n}" ${n === state.goal ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>
     <p class="hint">A full day is one where you finish every habit you had scheduled. Your habits are saved on this phone, with no account.</p>
     <button class="primary wide">Done</button>
-    <button type="button" class="text danger" data-act="erase" data-confirm="Tap again to erase everything">Erase all data</button></form>`);
+    <button type="button" class="text danger" data-act="erase" data-confirm="Tap again to erase habits and workouts">Erase all data</button></form>`);
 }
 /** First tap arms a destructive button, second tap runs it. */
 function confirmed(btn) {
@@ -216,9 +208,22 @@ function confirmed(btn) {
   return false;
 }
 
+/* ---------- Workout ---------- */
+
+const native = Capacitor.isNativePlatform();
+const workout = createWorkout({
+  $, esc, icon, today, plural, sheet, openSheet, confirmed,
+  store: workoutStore,
+  redraw: () => { if (tab === 'workout') render(); },
+  visible: () => tab === 'workout',
+  say: (text) => { $('#say').textContent = text; },
+  buzz: (ms) => { if (native) Haptics.vibrate({ duration: ms }).catch(() => {}); },
+});
+
 /* ---------- Actions ---------- */
 
 const actions = {
+  ...workout.actions,
   tab: (b) => go(b.dataset.tab),
   open: (b) => go('home', b.dataset.day),
   arrange: () => { editing = true; render(); scrollTo(0, 0); },
@@ -247,7 +252,8 @@ const actions = {
   },
   erase(b) {
     if (!confirmed(b)) return;
-    commit(blank());
+    commit(habitStore.blank());
+    workout.erase();
     sheet.close();
     go('home');
   },
@@ -276,12 +282,16 @@ sheet.addEventListener('submit', (e) => {
   render();
 });
 sheet.addEventListener('change', (e) => {
-  if (e.target.name !== 'goal') return;
+  if (workout.change(e.target) || e.target.name !== 'goal') return;
   commit({ ...state, goal: Number(e.target.value) });
   render();
 });
 
-sheet.addEventListener('input', () => { const e = $('.error', sheet); if (e) e.textContent = ''; });
+sheet.addEventListener('input', (ev) => {
+  const e = $('.error', sheet);
+  if (e) e.textContent = '';
+  workout.typed(ev.target);
+});
 
 /* ---------- Drag to reorder ---------- */
 
@@ -343,5 +353,6 @@ if (Capacitor.isNativePlatform()) {
   });
 }
 
-state = await load();
+state = await habitStore.load();
+await workout.load();
 render();
