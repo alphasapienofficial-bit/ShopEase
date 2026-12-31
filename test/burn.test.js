@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LIBRARY, search, videoUrl, byId } from '../src/library.js';
-import { kcal, burned, newItem, doneSets } from '../src/burn.js';
+import { kcal, burned, newItem, doneSets, nextSet, estimate } from '../src/burn.js';
+import { PLANS } from '../src/plans.js';
 
-test('library has the 40 given exercises first, and no repeated ids', () => {
-  assert.equal(LIBRARY.filter((x) => !x.dumbbell).length, 40);
+test('library has the 40 given exercises and no repeated ids', () => {
+  assert.equal(LIBRARY.filter((x) => x.group === 'Bodyweight').length, 40);
   assert.equal(new Set(LIBRARY.map((x) => x.id)).size, LIBRARY.length);
   assert.ok(LIBRARY.every((x) => x.met >= 3 && x.met <= 9));
   console.log('dumbbell exercises:', LIBRARY.filter((x) => x.dumbbell).length);
@@ -24,4 +25,18 @@ test('calories follow effort, weight and time', () => {
   assert.deepEqual([it.sets.length, doneSets(it), burned([it], 70)], [3, 0, 0]);
   it.sets[0] = 60;
   assert.equal(burned([it], 70), kcal(8, 70, 60));
+});
+test('plan days match the routine', () => {
+  assert.deepEqual(PLANS.map((p) => p.items.length), [10, 9, 9]);
+  assert.deepEqual(PLANS.map((p) => p.items.reduce((n, x) => n + x.sets, 0)), [30, 27, 24]);
+  assert.ok(PLANS.every((p) => p.items.every((x) => byId(x.id) && x.rest && x.goal)));
+  console.log('estimates at 90 kg', PLANS.map((p) => estimate(p, 90)));
+});
+test('next set stays on the current exercise, then wraps to skipped ones', () => {
+  const a = newItem('burpees', 2), b = newItem('plank', 1);
+  assert.equal(nextSet([a, b], 1).item, b);
+  b.sets[0] = 30;
+  assert.equal(nextSet([a, b], 1).item, a);
+  a.sets = [30, 30];
+  assert.equal(nextSet([a, b]), null);
 });

@@ -29,7 +29,8 @@ function store(key, blank) {
 }
 
 export const habitStore = store('habits.v1', () => ({ goal: 4, habits: [], log: {} }));
-// days: { [dayKey]: [{ id, sets: [seconds] }] }, last: when a set was last started and for which day
-export const workoutStore = store('quick-workout.v1', () => ({ kg: 70, secs: 45, days: {}, last: null }));
+// days: { [dayKey]: [item] }. Items of one workout share n, and plan is its day id or null for a quick one.
+// open: { day, n, plan } while a workout is in progress. last: when a set was last started, and for which day.
+export const workoutStore = store('quick-workout.v1', () => ({ kg: 90, secs: 45, days: {}, last: null, open: null }));
 // days: { [dayKey]: [{ id, name, start, mins }] }, times in minutes from midnight
 export const planStore = store('planner.v1', () => ({ days: {} }));

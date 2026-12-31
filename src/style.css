@@ -190,9 +190,30 @@ dialog .gap { margin-top: 20px; }
 dialog select { width: 100%; height: 50px; padding: 0 14px; border: 1.5px solid var(--sage-deep); border-radius: 16px; background: #fff; font: inherit; color: inherit; }
 .chips.lengths { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-/* Quick workout */
-.working main { padding-bottom: calc(env(safe-area-inset-bottom) + 200px); }
-.working #fab { bottom: calc(env(safe-area-inset-bottom) + 116px); }
+/* Workout days */
+.hero {
+  margin-top: 8px; padding: 18px; border-radius: 28px; overflow: hidden;
+  background: radial-gradient(circle at 104% 0, #f0a893 0 92px, transparent 93px), radial-gradient(circle at 92% -6%, #d5e4d2 0 168px, transparent 169px), #b9d0b6;
+}
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 5px; border-radius: 28px; background: rgb(255 255 255 / .6); }
+.tabs button { height: 46px; border-radius: 23px; font-weight: 600; }
+.tabs [aria-pressed=true] { background: #fff; box-shadow: 0 2px 8px rgb(40 70 40 / .16); }
+.hero h2 { margin: 24px 0 6px; font: 750 28px/1.12 var(--display); font-stretch: 125%; letter-spacing: -.03em; text-wrap: balance; }
+.hero p { font-size: 16px; }
+.start { width: 100%; min-height: 72px; margin-top: 22px; border-radius: 36px; font: 700 21px/1 var(--display); font-stretch: 125%; letter-spacing: -.03em; box-shadow: 0 10px 24px rgb(180 70 45 / .35); }
+.quick { width: 100%; min-height: 48px; margin-top: 8px; border-radius: 24px; font-weight: 600; }
+.quick:active { background: rgb(255 255 255 / .4); }
+.flush { margin-top: 0; }
+.rank { flex: none; width: 32px; font: 700 18px/1 var(--display); font-stretch: 125%; letter-spacing: -.03em; color: var(--rust); }
+.list .how small { display: block; }
+main > .hero ~ .label { margin: 28px 0 10px; }
+.end { display: block; margin: 16px auto 0; }
+
+/* Workout in progress */
+.working main { padding-bottom: calc(env(safe-area-inset-bottom) + 270px); }
+.working #fab { bottom: calc(env(safe-area-inset-bottom) + 182px); }
+#dock .primary { width: 100%; min-height: 54px; margin-top: 16px; border-radius: 27px; padding: 0 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#dock .calm { background: var(--sage); box-shadow: none; }
 .working header h1 { flex: 1; font-size: 25px; }
 main > .label { margin: 14px 0 10px; }
 .sets-hint { margin: 0 0 12px; font-size: 14px; color: var(--soft); }

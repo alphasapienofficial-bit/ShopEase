@@ -146,17 +146,18 @@ frame.addEventListener('load', () => {
 
 function render() {
   shownDay = today();
-  const recipes = tab === 'recipes', working = tab === 'workout', planning = tab === 'planner';
+  const recipes = tab === 'recipes', training = tab === 'workout', working = training && workout.active(), planning = tab === 'planner';
   document.body.classList.toggle('on-page', recipes);
   document.body.classList.toggle('working', working);
-  view.hidden = fab.hidden = recipes;
+  view.hidden = recipes;
+  fab.hidden = recipes || (training && !working);
   frame.hidden = !recipes;
   nav.hidden = working;
   $('#dock').hidden = !working;
   fab.dataset.act = working ? 'library' : planning ? 'planNext' : 'add';
   fab.setAttribute('aria-label', working ? 'Add exercises' : planning ? 'Add an activity' : 'Add a habit');
   if (recipes && !frame.getAttribute('src')) frame.src = 'recipes.html';
-  view.innerHTML = working ? workout.view() : planning ? planner.view() : homeView();
+  view.innerHTML = training ? workout.view() : planning ? planner.view() : homeView();
   if (working) workout.drawDock();
   if (planning) planner.tick();
   nav.innerHTML = [['home', 'Home'], ['planner', 'Planner'], ['workout', 'Workout'], ['recipes', 'Recipes']].map(([id, name]) =>

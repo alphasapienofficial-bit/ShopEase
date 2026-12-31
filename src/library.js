@@ -1,4 +1,5 @@
 // The exercise library. met = rough effort level, used only to estimate calories.
+import { PLAN_EXERCISES, planId } from './plans.js';
 
 const YOURS = [
   ['Standing Overhead Side Reach', 3.5], ['Alternating Overhead Knee Drive', 6], ['Standing Alternating Knee Raises', 5],
@@ -46,8 +47,9 @@ const DUMBBELL = {
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-export const GROUPS = ['Bodyweight', ...Object.keys(DUMBBELL)];
+export const GROUPS = ['Your plan', 'Bodyweight', ...Object.keys(DUMBBELL)];
 export const LIBRARY = [
+  ...Object.entries(PLAN_EXERCISES).map(([name, [met, video]]) => ({ id: planId(name), name, met, video, group: 'Your plan', dumbbell: /dumbbell/.test(video) })),
   ...YOURS.map(([name, met]) => ({ id: slug(name), name, met, group: 'Bodyweight', dumbbell: false })),
   ...Object.entries(DUMBBELL).flatMap(([group, [met, ...names]]) =>
     names.map((name) => ({ id: `db-${slug(name)}`, name, met, group, dumbbell: true }))),
@@ -65,6 +67,6 @@ export const search = (text, group = 'All') => {
 };
 
 export const videoUrl = (x) => {
-  const name = x.dumbbell && !/dumbbell/i.test(x.name) ? `dumbbell ${x.name}` : x.name;
+  const name = x.video || (x.dumbbell && !/dumbbell/i.test(x.name) ? `dumbbell ${x.name}` : x.name);
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to do ${name} exercise`)}`;
 };
