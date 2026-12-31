@@ -1,6 +1,6 @@
 # Habits
 
-A small habit tracker, quick workout and recipe book for Android, built with Capacitor and Vite. Data stays on the phone.
+A small habit tracker, day planner, quick workout and recipe book for Android, built with Capacitor and Vite. Data stays on the phone.
 
 ## Build the APK on GitHub (no Android Studio)
 
@@ -24,6 +24,7 @@ npm run open   # open in Android Studio, then press Run
 
 - `public/recipes.html`: the recipe book. Replace this file to update it; edits made in the app are kept
 - `src/pages.js`: type styles that match the recipe page to Home
+- `src/planner.js`, `src/plan.js`: the day planner. `STOP` in `plan.js` sets when office starts
 - `src/library.js`: the exercise library and YouTube links
 - `src/workout.js`, `src/burn.js`: the workout screen and calorie estimate
 - `src/core.js`: dates, streaks and ordering
