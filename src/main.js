@@ -90,15 +90,15 @@ const dayLabel = (key) => {
 };
 const habitNote = (h) => {
   const n = C.streak(h, state.log, today());
-  return `${schedule(h.days)}${n > 1 ? `, ${n} in a row` : ''}`;
+  return [h.goal, n > 1 && `${n} in a row`].filter(Boolean).join(' · ');
 };
 
 function editView() {
   return `<header><h1>Edit habits</h1><button class="primary slim" data-act="done">Done</button></header>
-    <p class="hint">Drag to reorder. Tap a habit to change its name, tag or days. Removing one also deletes its history.</p>
+    <p class="hint">Drag to reorder. Tap a habit to change its name, goal, tag or days. Removing one also deletes its history.</p>
     ${groups(state.habits, (h) => `<li class="row" data-id="${h.id}">
       <button class="grip" aria-label="Move ${esc(h.name)}, use the up and down arrow keys">${icon.grip}</button>
-      <button class="what" data-act="edit" data-id="${h.id}"><b>${esc(h.name)}</b><small>${schedule(h.days)}</small></button>
+      <button class="what" data-act="edit" data-id="${h.id}"><b>${esc(h.name)}</b><small>${h.goal ? esc(h.goal) : 'Add a goal'}${h.days.length < 7 ? ` · ${schedule(h.days)}` : ''}</small></button>
       <button class="remove" data-act="remove" data-id="${h.id}" data-confirm="Remove?" aria-label="Remove ${esc(h.name)}">${icon.remove}</button></li>`, 'sortable')}`;
 }
 /** One titled list per tag, skipping empty ones. */
@@ -122,7 +122,7 @@ function homeView() {
     : `<div class="split day"><h2 class="label" id="count">${dayLabel(key)}</h2><button class="text" data-act="arrange">Edit</button></div>
     ${due.length ? groups(due, (h) => `<li>
       <button class="row" data-act="toggle" data-id="${h.id}" aria-pressed="${C.isDone(state.log, h.id, key)}">
-        <span class="what"><b>${esc(h.name)}</b><small>${habitNote(h)}</small></span>
+        <span class="what"><b>${esc(h.name)}</b><small>${esc(habitNote(h))}</small></span>
         <span class="tick">${icon.check}</span>
       </button></li>`) : empty('Nothing scheduled', 'None of your habits fall on this day.')}`}`;
 }
@@ -204,7 +204,9 @@ function editSheet(habit) {
   openSheet(`<form data-form="habit" novalidate>
     <h2 id="sheet-title">${habit ? 'Edit habit' : 'New habit'}</h2>
     <label for="name">Name</label>
-    <input id="name" name="name" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Read 10 pages" value="${habit ? esc(habit.name) : ''}" ${habit ? '' : 'autofocus'}>
+    <input id="name" name="name" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Read" value="${habit ? esc(habit.name) : ''}" ${habit ? '' : 'autofocus'}>
+    <label for="goal" class="gap">Goal (optional)</label>
+    <input id="goal" name="goal" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="10 pages" value="${habit?.goal ? esc(habit.goal) : ''}">
     <fieldset><legend>Tag</legend><div class="chips pair">${TAGS.map(([id, name]) =>
       `<label><input type="radio" name="tag" value="${id}" ${id === (habit ? C.tagOf(habit) : 'daily') ? 'checked' : ''}><span>${name}</span></label>`).join('')}</div></fieldset>
     <fieldset><legend>Days</legend><div class="chips">${WEEK.map((d) =>
@@ -337,13 +339,13 @@ sheet.addEventListener('submit', (e) => {
     return;
   }
   const f = new FormData(e.target);
-  const name = f.get('name').trim(), days = f.getAll('day').map(Number), tag = f.get('tag');
+  const name = f.get('name').trim(), days = f.getAll('day').map(Number), tag = f.get('tag'), goal = f.get('goal').trim();
   const problem = !name ? 'Give the habit a name.' : !days.length ? 'Choose at least one day.' : '';
   $('.error', sheet).textContent = problem;
   if (problem) return;
   commit({ ...state, habits: draft
-    ? state.habits.map((h) => (h.id === draft ? { ...h, name, days, tag } : h))
-    : [...state.habits, { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, days, tag, start: today() }] });
+    ? state.habits.map((h) => (h.id === draft ? { ...h, name, goal, days, tag } : h))
+    : [...state.habits, { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, goal, days, tag, start: today() }] });
   sheet.close();
   render();
 });
