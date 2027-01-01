@@ -19,6 +19,17 @@ export const weekOf = (key) => {
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 };
 
+/** Every day of the month holding `key`, with nulls before the 1st so weeks start on Monday. */
+export const monthOf = (key) => {
+  const first = `${key.slice(0, 7)}-01`, d = dateOf(first);
+  const length = new Date(d.getFullYear(), d.getMonth() + 1, 0, 12).getDate();
+  return [...Array((d.getDay() + 6) % 7).fill(null), ...Array.from({ length }, (_, i) => addDays(first, i))];
+};
+
+/** Habits are tagged 'daily' or 'self'. Ones made before tags existed count as daily. */
+export const tagOf = (habit) => habit.tag || 'daily';
+export const only = (state, tag) => ({ ...state, habits: state.habits.filter((h) => tagOf(h) === tag) });
+
 export const isDone = (log, id, key) => (log[key] || []).includes(id);
 export const isDue = (habit, key) => key >= habit.start && habit.days.includes(dateOf(key).getDay());
 

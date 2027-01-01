@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, weekOf, dayStat, streak, toggle, removeHabit, reorder } from '../src/core.js';
+import { addDays, weekOf, dayStat, streak, toggle, removeHabit, reorder, monthOf, only, tagOf } from '../src/core.js';
 
 const all = [0, 1, 2, 3, 4, 5, 6];
 const H = (id, start, days = all) => ({ id, name: id, start, days });
@@ -40,4 +40,16 @@ test('toggle is reversible and delete removes history', () => {
 test('reorder follows the given ids', () => {
   const hs = ['a', 'b', 'c'].map((id) => H(id, '2026-12-01'));
   assert.deepEqual(reorder(hs, ['c', 'a', 'b']).map((h) => h.id), ['c', 'a', 'b']);
+});
+test('months are padded to start on Monday', () => {
+  const jan = monthOf('2027-01-02'); // 1 Jan 2027 is a Friday
+  assert.deepEqual([jan.filter((k) => !k).length, jan[4], jan.at(-1)], [4, '2027-01-01', '2027-01-31']);
+  assert.equal(monthOf('2028-02-10').filter(Boolean).length, 29);
+  assert.equal(monthOf('2027-02-01')[0], '2027-02-01');
+});
+test('a day can be judged on self improvement habits alone', () => {
+  const s = { habits: [{ ...H('a', '2026-12-01'), tag: 'self' }, H('b', '2026-12-01')], log: logOf('a', '2026-12-30') };
+  assert.equal(tagOf(s.habits[1]), 'daily');
+  assert.equal(dayStat(s, '2026-12-30').full, false);
+  assert.equal(dayStat(only(s, 'self'), '2026-12-30').full, true);
 });

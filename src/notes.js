@@ -1,4 +1,4 @@
-// Notes: a place for passing thoughts, and a list of things to do in life.
+// The Thoughts and Life list tabs on Home.
 export function createNotes({ $, esc, icon, today, fmt, plural, sheet, openSheet, confirmed, store, redraw, say }) {
   let data = store.blank();
   let editing = null; // { list: 'thoughts' | 'life', id }
@@ -35,17 +35,11 @@ export function createNotes({ $, esc, icon, today, fmt, plural, sheet, openSheet
       ${todo.length ? `<h2 class="label">${plural(todo.length, 'thing')} to do</h2>${rows(todo)}` : ''}
       ${done.length ? `<h2 class="label">Done</h2>${rows(done)}` : ''}`;
   }
-  const view = () => `<header><h1>Notes</h1></header>
-    <div class="tabs two" role="group" aria-label="Notes">${[['thoughts', 'Thoughts'], ['life', 'Life list']].map(([id, name]) =>
-      `<button data-act="noteMode" data-id="${id}" aria-pressed="${data.mode === id}">${name}</button>`).join('')}</div>
-    ${data.mode === 'life' ? lifeView() : thoughtsView()}`;
-
   return {
-    view,
+    thoughtsView, lifeView,
     async load() { data = await store.load(); },
     erase() { data = store.blank(); save(); },
     actions: {
-      noteMode(b) { data.mode = b.dataset.id; save(); redraw(); },
       noteEdit(b) {
         const list = b.dataset.list, item = data[list].find((x) => x.id === b.dataset.id), life = list === 'life';
         editing = { list, id: item.id };

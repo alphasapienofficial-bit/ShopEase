@@ -67,10 +67,6 @@ h1 { font: 750 30px/1.15 var(--display); font-stretch: 125%; letter-spacing: -.0
 .step { width: 44px; height: 44px; display: grid; place-items: center; }
 .step:disabled { opacity: .25; }
 
-.bar { display: flex; gap: 4px; }
-.bar i { flex: 1; min-width: 0; height: 7px; border-radius: 4px; background: var(--sage); transition: background .25s; }
-.bar i.on { background: var(--coral); }
-
 .card { background: var(--card); border: 1px solid #fff; border-radius: 24px; box-shadow: 0 10px 28px rgb(60 90 60 / .1); }
 .list { margin-top: 20px; overflow: hidden; }
 .day + .list, .day + .empty { margin-top: 0; }
@@ -81,8 +77,8 @@ button.row:focus-visible { outline-offset: -4px; border-radius: 20px; }
 .what { flex: 1; min-width: 0; }
 .what b { display: block; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .what small { font-size: 14px; color: var(--soft); }
-#sortable .row { gap: 4px; padding: 0 6px; background: #fff; }
-#sortable .what { min-height: 70px; padding: 12px 4px; text-align: left; }
+.sortable .row { gap: 4px; padding: 0 6px; background: #fff; }
+.sortable .what { min-height: 70px; padding: 12px 4px; text-align: left; }
 .grip, .remove { min-width: 44px; height: 44px; display: grid; place-items: center; color: var(--soft); flex: none; }
 .grip { touch-action: none; cursor: grab; }
 .remove[data-armed] { padding: 0 14px; border-radius: 22px; background: #b3361d; color: #fff; font-weight: 600; }
@@ -110,10 +106,23 @@ main > .hint { margin: 0; }
 .week .now b { color: var(--rust); }
 .week b { font: 700 18px/1.2 var(--display); font-stretch: 125%; letter-spacing: -.04em; }
 .week .mon { color: var(--soft); }
-.ring { width: 31px; height: 31px; margin-top: 8px; stroke-width: 3; stroke: var(--sage); }
-.ring .arc { stroke: var(--coral); transform: rotate(-90deg); transform-origin: center; }
-.ring.full circle { fill: var(--coral); stroke: var(--coral); }
-.ring path { stroke: var(--ink); stroke-width: 2.6; }
+/* Month calendar */
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; row-gap: 4px; }
+.month i { font-style: normal; font-size: 13px; color: var(--soft); padding-bottom: 2px; }
+.month button { position: relative; width: 44px; max-width: 100%; height: 44px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px solid transparent; }
+.month b { font: 650 15px/1 var(--display); font-stretch: 115%; letter-spacing: -.02em; }
+.month button:disabled { opacity: .35; }
+.month .now b { color: var(--rust); }
+.month .full { background: var(--coral); }
+.month .full b { font-size: 11px; color: var(--ink); }
+.month .full svg { width: 18px; height: 18px; margin-top: -1px; stroke-width: 3; }
+.month [aria-pressed=true] { border-color: var(--ink); }
+.month .part { position: absolute; inset: -2px; width: auto; height: auto; stroke: var(--coral); stroke-width: 3; transform: rotate(-90deg); }
+.month-note { margin-top: 10px; font-size: 15px; color: var(--soft); }
+.group { font-size: 16px; font-weight: 650; margin: 18px 0 8px; }
+.day + .group { margin-top: 4px; }
+.chips.pair { grid-template-columns: 1fr 1fr; }
+.chips.pair span { font-size: 15px; }
 
 .empty { padding: 26px 22px; margin-top: 20px; }
 .empty h2 { font-size: 20px; font-weight: 650; margin-bottom: 6px; }
@@ -135,12 +144,12 @@ nav {
   bottom: calc(env(safe-area-inset-bottom) + 12px);
   left: 50%; transform: translateX(-50%);
   width: min(100% - 24px, 500px);
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 6px; border-radius: 34px;
   background: #fff;
   box-shadow: 0 8px 30px rgb(50 80 50 / .18);
 }
-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; border-radius: 28px; font-size: 12.5px; font-weight: 600; }
+nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; border-radius: 28px; font-size: 13px; font-weight: 600; }
 nav svg { width: 21px; height: 21px; }
 nav [aria-current] { background: linear-gradient(165deg, var(--coral-light), var(--coral) 75%); box-shadow: 0 4px 14px rgb(255 126 102 / .4); }
 
@@ -154,8 +163,8 @@ nav [aria-current] { background: linear-gradient(165deg, var(--coral-light), var
 #fab svg { width: 28px; height: 28px; stroke-width: 2.4; }
 .typing nav, .typing #fab, .covered nav { display: none; }
 
-/* Notes */
-.tabs.two { grid-template-columns: 1fr 1fr; background: #e3ede1; }
+/* Thoughts and life list */
+.tabs.home { background: #e3ede1; margin-bottom: 8px; }
 .jot { margin-top: 16px; padding: 6px 6px 12px; text-align: right; }
 .jot .primary { margin-right: 6px; }
 textarea {
