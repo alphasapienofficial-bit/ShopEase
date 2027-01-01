@@ -134,13 +134,13 @@ nav {
   position: fixed; z-index: 2;
   bottom: calc(env(safe-area-inset-bottom) + 12px);
   left: 50%; transform: translateX(-50%);
-  width: min(100% - 32px, 480px);
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  width: min(100% - 24px, 500px);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 6px; border-radius: 34px;
   background: #fff;
   box-shadow: 0 8px 30px rgb(50 80 50 / .18);
 }
-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; border-radius: 28px; font-size: 13px; font-weight: 600; }
+nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; border-radius: 28px; font-size: 12.5px; font-weight: 600; }
 nav svg { width: 21px; height: 21px; }
 nav [aria-current] { background: linear-gradient(165deg, var(--coral-light), var(--coral) 75%); box-shadow: 0 4px 14px rgb(255 126 102 / .4); }
 
@@ -153,6 +153,32 @@ nav [aria-current] { background: linear-gradient(165deg, var(--coral-light), var
 }
 #fab svg { width: 28px; height: 28px; stroke-width: 2.4; }
 .typing nav, .typing #fab, .covered nav { display: none; }
+
+/* Notes */
+.tabs.two { grid-template-columns: 1fr 1fr; background: #e3ede1; }
+.jot { margin-top: 16px; padding: 6px 6px 12px; text-align: right; }
+.jot .primary { margin-right: 6px; }
+textarea {
+  display: block; width: 100%; border: 0; border-radius: 18px; padding: 12px 14px; background: none; resize: none;
+  font: 500 17px/1.5 'Figtree Variable', sans-serif; color: inherit; field-sizing: content; min-height: 120px; max-height: 45dvh;
+  user-select: text; -webkit-user-select: text;
+}
+textarea::placeholder, .adder input::placeholder { color: #6b756c; }
+textarea.long { border: 1.5px solid var(--sage-deep); }
+.thoughts { margin-top: 20px; display: grid; gap: 12px; }
+.thoughts li { border: 0; }
+.jot + .hint, .adder + .hint { margin: 18px 4px 0; }
+.thought { display: block; width: 100%; padding: 16px 18px; text-align: left; }
+.thought span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; line-height: 1.5; }
+.thought small { display: block; margin-top: 8px; font-size: 14px; color: var(--soft); }
+.adder { display: flex; gap: 8px; margin: 16px 0 4px; }
+.adder input { flex: 1; min-width: 0; height: 52px; padding: 0 18px; border: 1.5px solid var(--sage-deep); border-radius: 26px; background: #fff; user-select: text; -webkit-user-select: text; }
+.adder .primary { min-height: 52px; }
+.adder ~ .label { margin: 22px 0 10px; }
+.wish { padding: 4px 16px 4px 8px; gap: 6px; }
+.wish .box { width: 50px; height: 50px; display: grid; place-items: center; flex: none; }
+.wish .what { min-height: 56px; padding: 10px 0; text-align: left; }
+.did .what b { font-weight: 500; color: var(--soft); text-decoration: line-through; }
 
 /* Planner */
 .planhead {

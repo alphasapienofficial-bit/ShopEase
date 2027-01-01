@@ -5,9 +5,10 @@ import { pageCss } from './pages.js';
 import { App } from '@capacitor/app';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { habitStore, workoutStore, planStore } from './store.js';
+import { habitStore, workoutStore, planStore, noteStore } from './store.js';
 import { createWorkout } from './workout.js';
 import { createPlanner } from './planner.js';
+import { createNotes } from './notes.js';
 import * as C from './core.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -32,6 +33,7 @@ const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const icon = {
   menu: svg('<path d="M4 7h16M8 12h12M12 17h8"/>'),
   home: svg('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-5a3 3 0 0 0-6 0v5H5a1 1 0 0 1-1-1z"/>'),
+  notes: svg('<path d="M5 19l1-4L16.5 4.5a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L9 18z"/><path d="M13 20h7"/>'),
   planner: svg('<path d="M12 7.5V12l3 2"/><circle cx="12" cy="12" r="8.5"/>'),
   workout: svg('<path d="M8 12h8M8 7v10M16 7v10M5 9v6M19 9v6M2.5 12H5M19 12h2.5"/>'),
   recipes: svg('<path d="M12 7c-2-1.6-4.5-2-8-2v13c3.5 0 6 .4 8 2 2-1.6 4.5-2 8-2V5c-3.5 0-6 .4-8 2zM12 7v13"/>'),
@@ -146,21 +148,21 @@ frame.addEventListener('load', () => {
 
 function render() {
   shownDay = today();
-  const recipes = tab === 'recipes', training = tab === 'workout', working = training && workout.active(), planning = tab === 'planner';
+  const recipes = tab === 'recipes', training = tab === 'workout', working = training && workout.active(), planning = tab === 'planner', noting = tab === 'notes';
   document.body.classList.toggle('on-page', recipes);
   document.body.classList.toggle('working', working);
   view.hidden = recipes;
-  fab.hidden = recipes || (training && !working);
+  fab.hidden = recipes || noting || (training && !working);
   frame.hidden = !recipes;
   nav.hidden = working;
   $('#dock').hidden = !working;
   fab.dataset.act = working ? 'library' : planning ? 'planNext' : 'add';
   fab.setAttribute('aria-label', working ? 'Add exercises' : planning ? 'Add an activity' : 'Add a habit');
   if (recipes && !frame.getAttribute('src')) frame.src = 'recipes.html';
-  view.innerHTML = training ? workout.view() : planning ? planner.view() : homeView();
+  view.innerHTML = training ? workout.view() : planning ? planner.view() : noting ? notes.view() : homeView();
   if (working) workout.drawDock();
   if (planning) planner.tick();
-  nav.innerHTML = [['home', 'Home'], ['planner', 'Planner'], ['workout', 'Workout'], ['recipes', 'Recipes']].map(([id, name]) =>
+  nav.innerHTML = [['home', 'Home'], ['notes', 'Notes'], ['planner', 'Planner'], ['workout', 'Workout'], ['recipes', 'Recipes']].map(([id, name]) =>
     `<button data-act="tab" data-tab="${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon[id]}<span>${name}</span></button>`).join('');
   syncPage();
 }
@@ -236,11 +238,26 @@ const planner = createPlanner({
   say: (text) => { $('#say').textContent = text; },
 });
 
+/* ---------- Notes ---------- */
+
+const notes = createNotes({
+  $, esc, icon, today, fmt, plural, sheet, openSheet, confirmed,
+  store: noteStore,
+  redraw: () => { if (tab === 'notes') render(); },
+  say: (text) => { $('#say').textContent = text; },
+});
+view.addEventListener('input', (e) => notes.typed(e.target));
+view.addEventListener('submit', (e) => {
+  e.preventDefault();
+  notes.submit(e.target.dataset.form, new FormData(e.target));
+});
+
 /* ---------- Actions ---------- */
 
 const actions = {
   ...workout.actions,
   ...planner.actions,
+  ...notes.actions,
   tab: (b) => go(b.dataset.tab),
   open: (b) => go('home', b.dataset.day),
   arrange: () => { editing = true; render(); scrollTo(0, 0); },
@@ -272,6 +289,7 @@ const actions = {
     commit(habitStore.blank());
     workout.erase();
     planner.erase();
+    notes.erase();
     sheet.close();
     go('home');
   },
@@ -289,8 +307,9 @@ sheet.addEventListener('submit', (e) => {
   const kind = e.target.dataset.form;
   if (!kind) return;
   e.preventDefault();
-  if (kind === 'plan') {
-    const error = planner.submit(new FormData(e.target));
+  if (kind !== 'habit') {
+    const f = new FormData(e.target);
+    const error = kind === 'plan' ? planner.submit(f) : notes.submit(kind, f);
     if (error) $('.error', sheet).textContent = error;
     return;
   }
@@ -383,4 +402,5 @@ if (Capacitor.isNativePlatform()) {
 state = await habitStore.load();
 await workout.load();
 await planner.load();
+await notes.load();
 render();

@@ -34,3 +34,5 @@ export const habitStore = store('habits.v1', () => ({ goal: 4, habits: [], log: 
 export const workoutStore = store('quick-workout.v1', () => ({ kg: 90, secs: 45, days: {}, last: null, open: null }));
 // days: { [dayKey]: [{ id, name, start, mins }] }, times in minutes from midnight
 export const planStore = store('planner.v1', () => ({ days: {} }));
+// thoughts: [{ id, text, at }], newest first. life: [{ id, text, done: dayKey or null }]. draft: an unsaved thought
+export const noteStore = store('notes.v1', () => ({ mode: 'thoughts', draft: '', thoughts: [], life: [] }));
